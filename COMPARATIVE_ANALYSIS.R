@@ -60,6 +60,7 @@ all_results <- all_results %>%
   )
 
 
+
 ## Extract additional model results ----
 source("T_functions (1).R")
 
@@ -107,7 +108,77 @@ saveRDS(
   "Comparative_Results/model_results.RDS"
 )
 
+
 ## SENSITIVITY OF T ----
+
+### Comparative Convergence Assessment----
+#### Number of occupied clusters (T)
+convergence_T <- all_results %>%
+  select(
+    Analysis,
+    Beta_Prior,
+    Epsilon,
+    Lambda,
+    Rhat_T
+  ) %>%
+  mutate(
+    Convergence = case_when(
+      !is.finite(Rhat_T) ~ "Undefined",
+      Rhat_T >= 1.01 ~ "Above threshold",
+      TRUE ~ "Below threshold"
+    )
+  )
+
+#### Number of analyses in each category
+
+table(convergence_T$Convergence)
+
+#### Remaining convergence diagnostics
+
+count_rhat <- function(x) {
+  
+  data.frame(
+    Total = length(x),
+    
+    Below_Threshold =
+      sum(is.finite(x) & x < 1.01),
+    
+    Above_Threshold =
+      sum(is.finite(x) & x >= 1.01),
+    
+    Undefined =
+      sum(!is.finite(x)),
+    
+    Missing_Diagnostic =
+      length(x) == 0
+  )
+}
+
+diagnostic_names <- c(
+  "Rhat_Thresholds",
+  "Rhat_Edgeweights",
+  "Rhat_Indicators",
+  "Rhat_Coclustering"
+)
+
+full_convergence <- bind_rows(
+  lapply(1:18, function(i) {
+    
+    bind_rows(
+      lapply(diagnostic_names, function(parameter) {
+        
+        data.frame(
+          Analysis = i,
+          Parameter = parameter,
+          count_rhat(model_results[[i]][[parameter]])
+        )
+        
+      })
+    )
+    
+  })
+)
+
 
 ### Posterior distributions of T ----
 T_distributions <- bind_rows(
@@ -152,6 +223,7 @@ ggplot(T_distributions, aes(
   theme(panel.grid = element_blank())
 
 
+
 ### Prior vs Posterior of T ----
 ggplot(all_results, aes(
   y = factor(Analysis, levels = 18:1)
@@ -184,6 +256,43 @@ ggplot(all_results, aes(
   theme_bw() +
   theme(legend.position = "bottom")
 
+#### Prior and posterior distributions of T heatmaps ----
+
+T_heatmap_data <- T_distributions %>%
+  pivot_longer(
+    cols = c(prior, posterior),
+    names_to = "Distribution",
+    values_to = "Probability"
+  )
+
+T_heatmap_data$Distribution <- factor(
+  T_heatmap_data$Distribution,
+  levels = c("prior", "posterior"),
+  labels = c("Prior", "Posterior")
+)
+
+ggplot(T_heatmap_data, aes(
+  x = clusters,
+  y = factor(Analysis, levels = 18:1),
+  fill = Probability
+)) +
+  geom_tile(colour = "white") +
+  facet_wrap(~ Distribution) +
+  scale_fill_gradient(
+    low = "#F4F0E0",
+    high = "#06402B",
+    limits = c(0, 1)
+  ) +
+  scale_x_continuous(breaks = 1:17) +
+  labs(
+    x = "Number of occupied clusters (T)",
+    y = "Analysis",
+    fill = "Probability"
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank())
+
+
 
 ### Isolation of the Influence of the Hyperparameters ----
 ggplot(all_results, aes(
@@ -207,6 +316,78 @@ ggplot(all_results, aes(
   ) +
   theme_bw() +
   theme(legend.position = "bottom")
+
+
+
+### Posterior uncertainty of T ----
+T_uncertainty <- T_distributions %>%
+  group_by(Analysis) %>%
+  arrange(clusters, .by_group = TRUE) %>%
+  summarise(
+    
+    Lower_95 = clusters[
+      which(cumsum(posterior) >= 0.025)[1]
+    ],
+    
+    Upper_95 = clusters[
+      which(cumsum(posterior) >= 0.975)[1]
+    ],
+    
+    SD_T = sqrt(
+      sum(
+        posterior *
+          (clusters - sum(clusters * posterior))^2
+      )
+    ),
+    
+    P_T1 = sum(posterior[clusters == 1]),
+    
+    P_T3 = sum(posterior[clusters == 3]),
+    
+    P_T4 = sum(posterior[clusters == 4]),
+    
+    .groups = "drop"
+  )
+
+all_results <- left_join(
+  all_results,
+  T_uncertainty,
+  by = "Analysis"
+)
+
+#### Visualisation
+ggplot(all_results, aes(
+  x = Expected_T_Posterior,
+  y = factor(Analysis, levels = 18:1)
+)) +
+  geom_vline(
+    xintercept = 3,
+    linetype = "dashed",
+    colour = "#B58C3A"
+  ) +
+  geom_vline(
+    xintercept = 4,
+    linetype = "dashed",
+    colour = "#800020"
+  ) +
+  geom_segment(
+    aes(
+      x = Lower_95,
+      xend = Upper_95,
+      yend = factor(Analysis, levels = 18:1)
+    ),
+    colour = "#06402B"
+  ) +
+  geom_point(
+    size = 3,
+    colour = "#06402B"
+  ) +
+  scale_x_continuous(breaks = 1:17) +
+  labs(
+    x = "Occupied clusters (T)",
+    y = "Analysis"
+  ) +
+  theme_bw()
 
 
 ### Bayes factor Comparison ----
@@ -267,6 +448,7 @@ ggplot(BF_clustering_plot_data, aes(
     y = "Analysis"
   ) +
   theme_bw()
+
 
 
 ## Symptom Cluster Composition ----
@@ -440,29 +622,169 @@ ggplot(all_results, aes(
   theme_bw() +
   theme(legend.position = "bottom")
 
+### Clustering Bayes factors: B vs T ----
+
+BF_BT_comparison <- all_results %>%
+  select(
+    Analysis,
+    BF_Clustering_T,
+    BF_Clustering_B
+  )
+
+View(BF_BT_comparison)
+
+BF_BT_plot_data <- BF_BT_comparison %>%
+  pivot_longer(
+    cols = -Analysis,
+    names_to = "Measure",
+    values_to = "Bayes_Factor"
+  ) %>%
+  filter(
+    is.finite(Bayes_Factor),
+    Bayes_Factor > 0
+  )
+
+ggplot(BF_BT_plot_data, aes(
+  x = Bayes_Factor,
+  y = factor(Analysis, levels = 18:1),
+  colour = Measure
+)) +
+  geom_point(
+    size = 3,
+    position = position_dodge(width = 0.5)
+  ) +
+  geom_vline(
+    xintercept = 1,
+    colour = "black"
+  ) +
+  geom_vline(
+    xintercept = c(0.1, 1/3, 3, 10),
+    linetype = "dashed",
+    colour = "grey60"
+  ) +
+  scale_x_log10() +
+  scale_y_discrete(drop = FALSE) +
+  scale_colour_manual(
+    values = c(
+      "BF_Clustering_T" = "#06402B",
+      "BF_Clustering_B" = "#800020"
+    ),
+    labels = c(
+      "BF_Clustering_T" = "Occupied clusters (T)",
+      "BF_Clustering_B" = "Blocks (B)"
+    )
+  ) +
+  labs(
+    x = "Clustering Bayes factor (log scale)",
+    y = "Analysis",
+    colour = NULL
+  ) +
+  theme_bw() +
+  theme(legend.position = "bottom")
+
+
+
+
+
+### Prior vs Posterior Relationship between B & T ----
+BT_prior_posterior <- bind_rows(
+  
+  data.frame(
+    Analysis = all_results$Analysis,
+    Distribution = "Prior",
+    Occupied = all_results$Expected_T_Prior,
+    Empty = all_results$Expected_Empty_Prior
+  ),
+  
+  data.frame(
+    Analysis = all_results$Analysis,
+    Distribution = "Posterior",
+    Occupied = all_results$Expected_T_Posterior,
+    Empty = all_results$Expected_Empty_Posterior
+  )
+  
+) %>%
+  pivot_longer(
+    cols = c(Occupied, Empty),
+    names_to = "Category",
+    values_to = "Expected_Number"
+  )
+
+BT_prior_posterior$Distribution <- factor(
+  BT_prior_posterior$Distribution,
+  levels = c("Prior", "Posterior")
+)
+
+BT_prior_posterior$Category <- factor(
+  BT_prior_posterior$Category,
+  levels = c("Occupied", "Empty")
+)
+
+ggplot(BT_prior_posterior, aes(
+  x = Expected_Number,
+  y = factor(Analysis, levels = 18:1),
+  fill = Category
+)) +
+  geom_col(
+    position = position_stack(reverse = TRUE)
+  ) +
+  facet_wrap(~ Distribution) +
+  scale_fill_manual(
+    values = c(
+      "Occupied" = "#06402B",
+      "Empty" = "#800020"
+    )
+  ) +
+  labs(
+    x = "Expected number of blocks",
+    y = "Analysis",
+    fill = NULL
+  ) +
+  theme_bw() +
+  theme(legend.position = "bottom")
 
 
 ## FINAL SUMMARY TABLE ----
 final_table <- all_results %>%
   select(
+    
+    # Prior specifications
     Analysis,
     Beta_Prior,
     Epsilon,
     Lambda,
     Target_T,
+    
+    # Convergence
     Rhat_T,
+    
+    # Occupied clusters
     Modal_T,
     Modal_T_Probability,
     Expected_T_Prior,
     Expected_T_Posterior,
     Change_T,
+    
+    # Posterior uncertainty
+    SD_T,
+    Lower_95,
+    Upper_95,
+    P_T1,
+    P_T3,
+    P_T4,
+    
+    # Clustering evidence
     BF_Clustering_T,
     BF_3T_4T,
+    BF_Clustering_B,
+    
+    # Relationship between B and T
+    Expected_B_Prior,
     Expected_B_Posterior,
+    Expected_Empty_Prior,
     Expected_Empty_Posterior
+    
   )
-
-View(final_table)
 
 # Save all comparative results
 
