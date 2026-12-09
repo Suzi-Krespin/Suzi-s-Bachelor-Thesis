@@ -5,7 +5,7 @@ library(pheatmap)
 library(ggplot2)
 
 ### The Data
-data <- readRDS("data_file_name")
+data <- readRDS("decoy_data_4.RDS")
 
 # SECOND ANALYSIS ---- 
 ### epsilon = 1
@@ -41,7 +41,7 @@ fit2 <- easybgm(
 )
 
 ### Save model to directory
-saveRDS(fit2, "Fitted_Models/2_fit_82_1_0.5797_T1.5.RDS")
+saveRDS(fit2, "Fitted_Models/2_fit.RDS")
 
 ## Convergence
 #### Should be Rhat < 1.01
@@ -472,14 +472,14 @@ ggplot(BT_plot_data,
 
 ## ANALYSIS SUMMARY ----
 analysis_summary <- data.frame(
-  Analysis = 1,
+  Analysis = 2,
   
   Alpha_within = 8,
   Beta_within = 2,
   Alpha_between = 2,
   Beta_between = 8,
   Epsilon = 1,
-  Lambda = 2.5543,
+  Lambda = 0.5797,
   
   Rhat_T = rhat_T,
   
