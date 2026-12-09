@@ -1,6 +1,6 @@
 # Suzi-s-Bachelor-Thesis
 ```r
-# Below are all my 18 different analysis with the 19th script being the model
+# Here are all my 18 different analysis with the 19th script being the model
 # comparison.
 
 # Each analysis has its own R script. Before doing the analysis the T_function
