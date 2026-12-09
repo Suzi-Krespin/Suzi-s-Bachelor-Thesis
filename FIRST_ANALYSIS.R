@@ -103,7 +103,7 @@ first_fit <- easybgm(
 )
 
 ### Save model to directory
-saveRDS(first_fit, "Fitted_Models/1_fit_82_1_2.55_T3.RDS")
+saveRDS(first_fit, "Fitted_Models/1_fit.RDS")
 
 ## Convergence
 #### Should be Rhat < 1.01
