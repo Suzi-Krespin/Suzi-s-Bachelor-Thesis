@@ -1,5 +1,5 @@
 # Suzi-s-Bachelor-Thesis
-
+```r
 # Below are all my 18 different analysis with the 19th script being the model
 # comparison.
 
@@ -15,3 +15,4 @@
 # stated in the code. 
 
 # These scripts were freezed on 9th December 2026.
+```
