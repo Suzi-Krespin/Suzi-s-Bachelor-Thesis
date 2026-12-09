@@ -5,7 +5,7 @@ library(pheatmap)
 library(ggplot2)
 
 ### The Data
-data <- readRDS("data_file_name")
+data <- readRDS("decoy_data_4.RDS")
 
 # FIFTH ANALYSIS ---- 
 ### epsilon = 0.5
@@ -41,7 +41,7 @@ fit5 <- easybgm(
 )
 
 ### Save model to directory
-saveRDS(fit5, "Fitted_Models/3_fit_82_1_4.1122_T4.RDS")
+saveRDS(fit5, "Fitted_Models/5_fit.RDS")
 
 ## Convergence
 #### Should be Rhat < 1.01
