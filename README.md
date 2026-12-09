@@ -15,4 +15,6 @@
 # stated in the code. 
 
 # These scripts were freezed on 9th December 2026.
+# Any changes to the code will be recorded. Particularly, for convergence, the iteration number will be increased if its not
+# reached.
 ```
